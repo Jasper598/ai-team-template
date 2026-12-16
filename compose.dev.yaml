@@ -1,0 +1,36 @@
+name: "${COMPOSE_PROJECT_NAME:?use -p to set a unique project per worktree}"
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    profiles: [dev]
+    ports:
+      - "127.0.0.1::5432"
+    tmpfs:
+      - /var/lib/postgresql/data
+    environment:
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+    secrets: [postgres_password]
+
+  redis:
+    image: redis:7-alpine
+    profiles: [dev]
+    ports:
+      - "127.0.0.1::6379"
+    tmpfs:
+      - /data
+    secrets: [redis_password]
+    # 只将密码摘要交给 Redis，避免明文出现在命令行。
+    command:
+      - sh
+      - -ec
+      - |
+        test -s /run/secrets/redis_password
+        hash=$$(sha256sum /run/secrets/redis_password | cut -d' ' -f1)
+        exec docker-entrypoint.sh redis-server --user default reset on "#$$hash" '~*' '&*' '+@all'
+
+secrets:
+  postgres_password:
+    environment: DEV_POSTGRES_PASSWORD
+  redis_password:
+    environment: DEV_REDIS_PASSWORD
